@@ -27,12 +27,22 @@ const watch = (c, cb) => {
   const con = db.ref('.info/connected');
   const onCon = s => { if (s.val() && joined) mine.onDisconnect().set(true).then(() => mine.remove()).catch(() => {}); };
   let joined = false;
-  const onRoom = s => { const r = s.val(); if (r?.p2 && !joined) { joined = true; con.on('value', onCon); } live(r, uid); };
+  const onRoom = s => { const r = s.val(); if (r?.p2 && !joined) { joined = true; rest(); con.on('value', onCon); } live(r, uid); };
   ref.on('value', onRoom, () => live(null, uid));
-  watch.off = () => { ref.off('value', onRoom); con.off('value', onCon); mine.onDisconnect().cancel().catch(() => {}); };
+  watch.off = () => { rest(); ref.off('value', onRoom); con.off('value', onCon); mine.onDisconnect().cancel().catch(() => {}); };
 };
 const stop = () => { watch.off?.(); watch.off = null; live = () => {}; };
 
+// 隨機配對等待中：每 4 秒更新等候格，關掉頁面就會自動過期
+let beat = 0;
+const mineOrFree = s => !s || s.uid === uid ? null : undefined;
+const clearSlot = () => db.ref('lobby').transaction(mineOrFree, undefined, false).catch(() => {});
+const rest = () => { if (beat) { clearInterval(beat); beat = 0; clearSlot(); } };
+const queue = (c, offset) => {
+  const tick = () => db.ref('lobby').transaction(s => !s || s.uid === uid || s.t < Date.now() + offset - 12000 ? { room: c, uid, t: stamp() } : undefined, undefined, false).catch(() => {});
+  beat = setInterval(tick, 4000);
+};
+const drop = c => db.ref('rooms/' + c).remove().catch(() => {});
 const make = async (c, me, qs, v) => db.ref('rooms/' + c).set({ t: stamp(), v, qs, p1: { uid, ...me } });
 const enter = async (c, me, v) => {
   const r = (await db.ref('rooms/' + c).get()).val();
@@ -46,40 +56,51 @@ const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => '
 
 return {
   // 開房：回傳四位數房號
-  async create(me, qs, v, cb) {
+  async create(me, qs, v, cb, alive) {
     await limit(connect());
     for (let i = 0; i < 8; i++) {
       const c = String(crypto.getRandomValues(new Uint16Array(1))[0] % 10000).padStart(4, '0');
       try { await limit(make(c, me, qs, v)); } catch (e) { if (e.message === 'timeout') throw e; continue; }
+      if (!alive()) { drop(c); return; }
       watch(c, cb); return c;
     }
     throw Error('busy');
   },
-  async join(c, me, v, cb) { await limit(connect()); await limit(enter(c, me, v)); watch(c, cb); },
+  async join(c, me, v, cb, alive) {
+    await limit(connect()); if (!alive()) return;
+    await limit(enter(c, me, v));
+    if (!alive()) { db.ref(`rooms/${c}/left/${uid}`).set(true).catch(() => {}); return; }
+    watch(c, cb);
+  },
   // 隨機配對：等候格有人就加入，沒有就自己排進去
-  async random(me, qs, v, cb) {
+  async random(me, qs, v, cb, alive) {
     await limit(connect());
     for (let i = 0; i < 4; i++) {
+      if (!alive()) return;
       const c = rand(); let found = null;
       await limit(make(c, me, qs, v));
       const slot = db.ref('lobby');
-      const now = Date.now() + ((await db.ref('.info/serverTimeOffset').once('value')).val() || 0);
+      const offset = (await db.ref('.info/serverTimeOffset').once('value')).val() || 0, now = Date.now() + offset;
       const tx = await limit(slot.transaction(s => {
         found = null;
         if (s && s.uid !== uid && s.t > now - 12000) { found = s.room; return null; }
         return { room: c, uid, t: stamp() };
       }, undefined, false).catch(() => ({ committed: false })));
-      if (tx.committed && !found) { watch(c, cb); return; }
-      db.ref('rooms/' + c).remove().catch(() => {});
-      if (tx.committed) try { await limit(enter(found, me, v)); watch(found, cb); return; } catch {}
+      if (!alive()) { drop(c); if (tx.committed && !found) clearSlot(); return; }
+      if (tx.committed && !found) { watch(c, cb); queue(c, offset); return; }
+      drop(c);
+      if (tx.committed) try {
+        await limit(enter(found, me, v));
+        if (!alive()) { db.ref(`rooms/${found}/left/${uid}`).set(true).catch(() => {}); return; }
+        watch(found, cb); return;
+      } catch {}
     }
     throw Error('busy');
   },
   // 取消等待：收掉還沒有對手的房間
   cancel() {
     if (!ref) return; const c = code; stop();
-    db.ref('rooms/' + c).remove().catch(() => {});
-    db.ref('lobby').transaction(s => !s || s.uid === uid ? null : undefined, undefined, false).catch(() => {});
+    ref = null; drop(c); clearSlot();
   },
   answer: (i, pts) => ref.child(`a/${i}/${uid}`).set(pts),
   // 把這場的派系積分寫進排行，每人每場只能一次
