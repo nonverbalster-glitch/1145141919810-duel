@@ -34,6 +34,12 @@ button.go{background:var(--hot);color:#fff;font-size:19px;padding:12px 32px}
 li{padding:8px 0;border-top:2px solid #3a142033}ol{padding-left:24px}
 small{font-size:14px}
 @media(max-width:560px){.team{grid-template-columns:repeat(2,minmax(0,1fr))}.opts{grid-template-columns:1fr}.vs svg{width:50px;height:50px}.num{font-size:26px}}
+.name{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+input{font:inherit;color:inherit;min-height:48px;border:3px solid var(--ink);border-radius:12px;background:#fff;padding:8px 14px}
+#name{width:15em;max-width:100%}#code{width:7em;letter-spacing:.15em}input:focus-visible{outline:4px solid #fff;outline-offset:2px}
+.rank{display:grid;grid-template-columns:5em minmax(0,1fr) auto;gap:8px 12px;align-items:center;margin:10px 0 18px}
+.rank div{height:22px;border:3px solid var(--ink);border-radius:9px;background:var(--pale);overflow:hidden}.rank i{display:block;height:100%;background:var(--hot)}
+h3{margin:24px 0 4px;font-size:19px}#room{font-size:clamp(56px,16vw,88px);letter-spacing:.08em}#say{font-weight:700;min-height:1.5em}
 </style></head><body>
 <section id="home">
 <svg class="sky" viewBox="0 0 900 330" preserveAspectRatio="xMidYMax slice" role="img" aria-label="夏日黃昏的屋頂，一杯冰紅茶坐在太陽前">
@@ -46,13 +52,21 @@ small{font-size:14px}
 <g stroke="#3a1420" stroke-width="5"><path d="M640 292h150M660 292l70-46h70" fill="none" stroke-width="8"/><path d="M660 284l66-44h70" stroke="#fff3dc" stroke-width="8" fill="none"/></g></svg>
 <main><h1>惡臭對決</h1><p>200 題題庫，每場五題定勝負，答越快分越高，最後一題雙倍。先選你的派系：</p>
 <div class="team" id="teams"></div>
-<p><b>難度（題目和電腦都會變強）</b></p><div class="row" id="lv"></div>
+<h3>真人對戰</h3><label class="name" for="name">暱稱 <input id="name" maxlength="12" autocomplete="off"></label>
+<small>對手會看到暱稱，請不要用真名。</small>
+<div class="row"><button class="go" id="rnd">隨機配對</button><button id="make">開房間</button></div>
+<form class="row" id="jform"><input id="code" inputmode="numeric" maxlength="4" placeholder="房號" aria-label="四位數房號" autocomplete="off"><button>加入房間</button></form>
+<p id="say" role="status"></p>
+<h3>打電腦</h3><p>難度（題目和電腦都會變強）</p><div class="row" id="lv"></div>
 <div class="row"><button class="go" id="start">開始對決</button></div>
-<p id="rec"></p><small>哏的出處是日本成人影片，本遊戲只考語錄、網路文化與相關常識，沒有露骨內容。對手由電腦扮演，戰績只存在這台裝置。</small></main></section>
+<h3>派系總排行</h3><div class="rank" id="rank"></div><small id="rankmsg">真人對戰贏一場，派系加 3 分；平手加 1 分。</small>
+<p id="rec"></p><small>哏的出處是日本成人影片，本遊戲只考語錄、網路文化與相關常識，沒有露骨內容。個人戰績只存在這台裝置。</small></main></section>
+<main id="wait" hidden><div class="card"><h1 id="wt"></h1><p id="room" class="num"></p><p id="wm" role="status"></p><div class="row"><button class="go" id="more" hidden>繼續等</button><button id="pc" hidden>改打電腦</button><button id="stop">取消</button></div></div></main>
 <main id="play" hidden><div class="vs" id="vs"></div><div class="bar"><i id="time"></i></div>
 <div class="card"><b id="no"></b><h2 id="q" tabindex="-1"></h2><div class="opts" id="opts"></div><div id="why" aria-live="polite"></div><button id="next" hidden>下一題</button></div></main>
-<main id="end" hidden><div class="vs" id="vs2"></div><div class="card" style="margin-top:18px"><h1 id="res"></h1><p id="msg"></p><ol id="log"></ol><div class="row"><button class="go" id="again">再來一場</button><button id="back">換派系</button><button id="copy">複製戰績</button></div></div></main>
+<main id="end" hidden><div class="vs" id="vs2"></div><div class="card" style="margin-top:18px"><h1 id="res"></h1><p id="msg"></p><p><b id="gain" role="status"></b></p><ol id="log"></ol><div class="row"><button class="go" id="again">再來一場</button><button id="back">換派系</button><button id="copy">複製戰績</button></div></div></main>
 <script src="questions.js"></script>
+<script src="net.js"></script>
 <script>
 {
 const BANK=window.QUESTIONS,Q=BANK.map(q=>q.slice(2));const F='stroke="#3a1420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"',face='<path fill="none" d="M37 56q4-6 8 0M57 56q4-6 8 0M43 67q8 9 16 0"/>';
@@ -66,48 +80,98 @@ const $=i=>document.getElementById(i),hot=window.claude?.hot;
 let rec={w:0,l:0,d:0,s:0,b:0};try{rec={...rec,...JSON.parse(localStorage.getItem('stinkduel'))}}catch{}
 let S={v:'home',team:0,lv:1},raf=0;
 const sh=a=>{a=[...a];for(let i=a.length;i-->1;){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const show=v=>{S.v=v;for(const x of['home','play','end'])$(x).hidden=x!==v;scrollTo(0,0)};
-const home=()=>{show('home');
+const show=v=>{S.v=v;for(const x of['home','wait','play','end'])$(x).hidden=x!==v;scrollTo(0,0)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
+let nick='';try{nick=localStorage.getItem('stinkname')||''}catch{}
+const tag=1000+Math.random()*9000|0,myName=()=>(nick.trim()||`${T[S.team][0]} #${tag}`).slice(0,12);
+const rank=()=>NET.teams().then(a=>{const m=Math.max(1,...a);
+ $('rank').innerHTML=[0,1,2,3].sort((x,y)=>a[y]-a[x]).map(i=>`<b>${T[i][0]}</b><div><i style="width:${a[i]/m*100}%"></i></div><b>${a[i]} 分</b>`).join('')}).catch(()=>{$('rank').textContent='暫時連不上排行。'});
+const home=()=>{show('home');$('name').placeholder=myName();
  $('teams').innerHTML=T.map((t,i)=>`<button data-i="${i}" aria-pressed="${i===S.team}">${pic(i)}${t[0]}</button>`).join('');
  $('lv').innerHTML=L.map((t,i)=>`<button data-i="${i}" aria-pressed="${i===S.lv}">${t[0]}</button>`).join('');
  $('rec').textContent=rec.w+rec.l+rec.d?`戰績：${rec.w} 勝 ${rec.l} 敗 ${rec.d} 平，目前連勝 ${rec.s}，最高 ${rec.b} 分`:'還沒有戰績，先打一場吧。'};
-const vs=id=>$(id).innerHTML=`<div>${pic(S.team)}<span>你<br><span class="num">${S.me}</span></span></div><b class="num">VS</b><div>${pic(S.foe)}<span>電腦・${T[S.foe][0]}<br><span class="num">${S.pc}</span></span></div>`;
-const start=()=>{let seen=[];try{seen=JSON.parse(localStorage.getItem('stinkseen'))||[]}catch{}
+const vs=id=>$(id).innerHTML=`<div>${pic(S.team)}<span>你<br><span class="num">${S.me}</span></span></div><b class="num">VS</b><div>${pic(S.foe)}<span>${S.net?esc(S.foeName):'電腦・'+T[S.foe][0]}<br><span class="num">${S.pc}</span></span></div>`;
+const choose=lv=>{let seen=[];try{seen=JSON.parse(localStorage.getItem('stinkseen'))||[]}catch{}
  // 依難度挑題：3 題迷因或數字，2 題其他分類；沒看過的優先，看過的從最久以前的開始
- const core=['迷因','數字諧音','數字計算'],ok=[[1,2],[1,2,3],[2,3]][S.lv];
+ const core=['迷因','數字諧音','數字計算'],ok=[[1,2],[1,2,3],[2,3]][lv];
  const from=(want,n)=>sh(BANK.map((_,i)=>i).filter(i=>ok.includes(BANK[i][1])&&core.includes(BANK[i][0])===want)).sort((a,b)=>seen.indexOf(a)-seen.indexOf(b)).slice(0,n);
  const qs=sh([...from(true,3),...from(false,2)]);
  try{localStorage.setItem('stinkseen',JSON.stringify([...seen.filter(i=>!qs.includes(i)),...qs]))}catch{}
- Object.assign(S,{foe:sh([0,1,2,3].filter(i=>i!==S.team))[0],me:0,pc:0,n:0,log:[],qs});ask()};
-const ask=()=>{S.ord=sh([1,2,3,4]);S.left=LIM;S.done=false;draw()};
+ return qs};
+const start=()=>{const qs=choose(S.lv);Object.assign(S,{net:null,foe:sh([0,1,2,3].filter(i=>i!==S.team))[0],me:0,pc:0,n:0,log:[],qs});ask()};
+const ask=()=>{S.ord=sh([1,2,3,4]);S.left=LIM;S.t0=Date.now();S.done=S.shown=false;draw()};
 const draw=()=>{show('play');vs('vs');const q=Q[S.qs[S.n]];
  $('no').textContent=`${BANK[S.qs[S.n]][0]}｜第 ${S.n+1} 題，共 5 題${S.n===4?'・雙倍分數！':''}`;$('q').textContent=q[0];
  $('opts').innerHTML=S.ord.map((k,i)=>`<button data-k="${k}">${i+1}. ${q[k]}</button>`).join('');
  $('why').textContent='';$('next').hidden=true;$('q').focus({preventScroll:true});
  if(S.done)reveal();else{let t=performance.now();cancelAnimationFrame(raf);
- const tick=n=>{S.left-=Math.min(.25,Math.max(0,(n-t)/1000));t=n;$('time').style.transform=`scaleX(${Math.max(0,S.left/LIM)})`;S.left<=0?pick(0):raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}};
+ const tick=n=>{S.left=S.net?LIM-(Date.now()-S.t0)/1000:S.left-Math.min(.25,Math.max(0,(n-t)/1000));t=n;$('time').style.transform=`scaleX(${Math.max(0,S.left/LIM)})`;S.left<=0?pick(0):raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}};
 const pts=left=>Math.round((100+50*Math.max(0,left)/LIM)*(S.n===4?2:1));
 const pick=k=>{if(S.done||S.v!=='play')return;cancelAnimationFrame(raf);S.done=true;S.k=k;
+ if(S.net){S.got=k===1?pts(S.left):0;S.log.push([S.qs[S.n],k===1]);S.sent=Date.now();
+  for(const b of $('opts').children){b.disabled=true;if(+b.dataset.k===k)b.setAttribute('aria-pressed','true')}
+  $('why').textContent=k?'已作答，等對手…':'時間到！等對手…';NET.answer(S.n,S.got).catch(()=>drop('連線中斷，這場不算分。'));return sync()}
  const [,p,sec]=L[S.lv];S.got=k===1?pts(S.left):0;S.pg=Math.random()<p?pts(LIM-sec-(Math.random()*3-1.5)):0;
  S.me+=S.got;S.pc+=S.pg;S.log.push([S.qs[S.n],k===1]);vs('vs');reveal()};
 const reveal=()=>{for(const b of $('opts').children){b.disabled=true;if(+b.dataset.k===1)b.className='yes';else if(+b.dataset.k===S.k)b.className='no'}
  const w=$('why'),h=document.createElement('b');h.textContent=(S.k===1?`答對，+${S.got} 分。`:S.k?'答錯了。':'時間到！')+(S.pg?`對手 +${S.pg} 分。`:'對手沒答對。');
  const p=document.createElement('p');p.textContent=Q[S.qs[S.n]][5];w.replaceChildren(h,p);
  $('next').textContent=S.n<4?'下一題':'看結果';$('next').hidden=false;$('next').focus({preventScroll:true})};
-const next=()=>{if(++S.n<5)return ask();const r=Math.sign(S.me-S.pc);
+const next=()=>{clearTimeout(S.auto);if(++S.n<5)return ask();const r=Math.sign(S.me-S.pc);
  r>0?(rec.w++,rec.s++):r<0?(rec.l++,rec.s=0):(rec.d++,rec.s=0);rec.b=Math.max(rec.b,S.me);
- try{localStorage.setItem('stinkduel',JSON.stringify(rec))}catch{}end()};
+ try{localStorage.setItem('stinkduel',JSON.stringify(rec))}catch{}
+ if(S.net){S.over=true;S.gain=r>0?3:r<0?0:1;if(S.gain)award();else NET.stop()}end()};
+// —— 真人對戰 ——
+let room=null,me='',goneAt=0,timer=0;
+const NO={none:'找不到這個房號。',self:'這是你自己開的房間，把房號傳給朋友吧。',full:'這個房間已經有人了。',version:'兩邊的題庫版本不同，請都重新整理頁面。',busy:'現在有點擠，請再試一次。'};
+const award=()=>{const n=S.gain;NET.award(S.team,n).then(()=>{S.note=`${T[S.team][0]} +${n} 分！`}).catch(()=>{S.note='派系積分沒有送出。'}).then(()=>{NET.stop();if(S.v==='end')$('gain').textContent=S.note})};
+const finish=(txt,win)=>{if(S.over)return;S.over=true;clearTimeout(S.auto);cancelAnimationFrame(raf);clearInterval(timer);S.cut=txt;S.gain=win?3:0;S.note='';if(win)award();else NET.stop();end()};
+const drop=t=>finish(t,false);
+const other=()=>room.p1.uid===me?room.p2:room.p1;
+const onRoom=(r,uid)=>{me=uid;
+ if(!r){if(S.v==='wait')quit('房間已經關閉。');return}
+ room=r;if(!r.p2||S.over)return;
+ if(S.v==='wait'){clearTimeout(S.wt);const o=other();clearInterval(timer);timer=setInterval(sync,1000);goneAt=0;
+  Object.assign(S,{foe:o.team,foeName:o.name,me:0,pc:0,n:0,log:[],qs:Object.values(r.qs)});return ask()}
+ sync()};
+// 兩邊都答完才公布；對手離線超過 10 秒就結束
+const sync=()=>{if(!S.net||S.over||S.v!=='play'||!room?.p2)return;const o=other().uid,a=room.a||{};
+ if(room.claim?.[o]&&!a[4]?.[me])return drop('你離線太久，這場結束了。');
+ if(!S.done&&Date.now()-S.t0>LIM*1000)return pick(0);
+ const g=a[S.n]?.[o];
+ if(S.done&&!S.shown&&g!=null&&a[S.n]?.[me]!=null){S.shown=true;S.pg=g;S.me+=S.got;S.pc+=g;vs('vs');reveal();S.auto=setTimeout(next,5000);return}
+ if(room.left?.[o]&&a[4]?.[o]==null){goneAt||=Date.now();if(Date.now()-goneAt>10000){const ok=a[0]?.[o]!=null&&a[0]?.[me]!=null;finish('對手離開了，'+(ok?'這場算你贏。':'這場不算分。'),ok)}}else goneAt=0;
+ if(S.done&&!S.shown&&Date.now()-S.sent>40000)drop('對手沒有回應，這場不算分。')};
+const waiting=(t,c,m)=>{show('wait');$('wt').textContent=t;$('room').textContent=c;$('wm').textContent=m;$('more').hidden=$('pc').hidden=true};
+const quit=t=>{clearTimeout(S.wt);clearInterval(timer);S.go=(S.go||0)+1;NET.cancel();S.net=null;home();$('say').textContent=t||''};
+const online=async(kind,code)=>{const go=S.go=(S.go||0)+1,p={name:myName(),team:S.team},v=BANK.length;clearTimeout(S.wt);clearInterval(timer);
+ room=null;Object.assign(S,{net:kind,over:false,cut:'',note:'',gain:0});$('say').textContent='';
+ waiting(kind==='random'?'尋找對手中':kind==='make'?'開房間中':'加入房間中','','連線中…');
+ const cb=(r,u)=>{if(go===S.go)onRoom(r,u)};
+ try{
+  if(kind==='random'){await NET.random(p,choose(1),v,cb);if(go===S.go&&S.v==='wait'){$('wm').textContent='等待其他玩家加入…';S.wt=setTimeout(()=>{$('wm').textContent='目前沒有其他玩家在線上。';$('more').hidden=$('pc').hidden=false},10000)}}
+  else if(kind==='make'){const c=await NET.create(p,choose(1),v,cb);if(go===S.go&&S.v==='wait')waiting('你的房號',c,'把房號傳給朋友，對方加入就會自動開始。')}
+  else await NET.join(code,p,v,cb);
+  if(go!==S.go&&S.v==='home')NET.cancel();
+ }catch(e){if(go===S.go)quit(NO[e.message]||'連不上對戰伺服器，請稍後再試。')}};
 const end=()=>{show('end');vs('vs2');const r=Math.sign(S.me-S.pc),c=S.log.filter(x=>x[1]).length;
- $('res').textContent=r>0?'やりますねぇ！':r<0?'あっ…（察し）':'お、そうだな';
- $('msg').textContent=`${r>0?'你贏了':r<0?'你輸了':'平手'}，答對 ${c} 題。稱號：${['清新路人','誤入現場','略有臭味','資深觀眾','語錄通','惡臭本臭'][c]}。${rec.s>1?`連勝 ${rec.s} 場！`:''}`;
+ if(S.net){clearInterval(timer)}
+ $('res').textContent=S.net&&S.cut?'對戰中斷':r>0?'やりますねぇ！':r<0?'あっ…（察し）':'お、そうだな';
+ $('gain').textContent=S.net?S.note||(S.gain?'派系積分送出中…':''):'';
+ $('again').textContent=S.net&&S.net!=='random'?'回首頁':'再來一場';
+ $('msg').textContent=S.net&&S.cut?S.cut:`${r>0?'你贏了':r<0?'你輸了':'平手'}，答對 ${c} 題。稱號：${['清新路人','誤入現場','略有臭味','資深觀眾','語錄通','惡臭本臭'][c]}。${rec.s>1?`連勝 ${rec.s} 場！`:''}`;
  $('log').innerHTML=S.log.map(([i,o])=>`<li><b>${o?'答對':'答錯'}</b>　${Q[i][0]}<br>正解：${Q[i][1]}</li>`).join('');$('copy').textContent='複製戰績'};
 $('teams').onclick=e=>{const b=e.target.closest('button');if(b){S.team=+b.dataset.i;home()}};
 $('lv').onclick=e=>{const b=e.target.closest('button');if(b){S.lv=+b.dataset.i;home()}};
 $('opts').onclick=e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.k)};
-$('start').onclick=$('again').onclick=start;$('next').onclick=next;$('back').onclick=home;
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(`【惡臭對決】${T[S.team][0]} ${S.me} : ${S.pc} ${T[S.foe][0]}（電腦・${L[S.lv][0]}），答對 ${S.log.filter(x=>x[1]).length}/5`);$('copy').textContent='已複製'}catch{$('copy').textContent='無法複製'}};
+$('start').onclick=$('pc').onclick=()=>{if(S.v==='wait')quit();start()};$('next').onclick=next;$('back').onclick=()=>{S.net=null;home();rank()};
+$('again').onclick=()=>S.net==='random'?online('random'):S.net?$('back').onclick():start();
+$('rnd').onclick=$('more').onclick=()=>{if(S.v==='wait')quit();online('random')};$('make').onclick=()=>online('make');$('stop').onclick=()=>quit();
+$('jform').onsubmit=e=>{e.preventDefault();const c=$('code').value.trim();/^[0-9]{4}$/.test(c)?online('join',c):$('say').textContent='房號是四位數字。'};
+$('name').value=nick;$('name').oninput=e=>{nick=e.target.value;try{localStorage.setItem('stinkname',nick)}catch{}};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(`【惡臭對決】${T[S.team][0]} ${S.me} : ${S.pc} ${S.net?`${S.foeName}（真人）`:`${T[S.foe][0]}（電腦・${L[S.lv][0]}）`}，答對 ${S.log.filter(x=>x[1]).length}/5`);$('copy').textContent='已複製'}catch{$('copy').textContent='無法複製'}};
 addEventListener('keydown',e=>{if(S.v==='play'&&!S.done&&/^[1-4]$/.test(e.key))pick(S.ord[e.key-1])});
-const boot=d=>{if(d?.v)S=d;S.v==='play'?draw():S.v==='end'?end():home()};
+const boot=d=>{if(d?.v&&!d.net)S=d;rank();S.v==='play'?draw():S.v==='end'?end():home()};
 hot?.snapshot?.(()=>S);hot?.ready?hot.ready(boot):boot(hot?.data);
 }
 </script></body></html>
