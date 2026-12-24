@@ -20,9 +20,10 @@ button.go{background:var(--hot);color:#fff;font-size:19px;padding:12px 32px}
 .team{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
 .team svg{display:block;width:100%;max-width:92px;height:88px;margin:auto}
 [aria-pressed=true]{background:var(--ink);color:var(--pale)}
-.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center}
 .vs>div{display:flex;gap:10px;align-items:center}.vs>div:last-child{flex-direction:row-reverse;text-align:right}
-.vs svg{width:76px;height:76px;flex:none}.num{font-size:34px}
+
+.vs span{overflow-wrap:anywhere;line-height:1.35}.vs svg{width:76px;height:76px;flex:none}.num{font-size:34px}
 .bar{height:14px;border:3px solid var(--ink);border-radius:9px;background:var(--pale);overflow:hidden;margin:16px 0}
 .bar i{display:block;height:100%;background:var(--hot);transform-origin:left}
 .card{background:var(--pale);border:3px solid var(--ink);border-radius:18px;padding:clamp(16px,4vw,30px)}
@@ -30,7 +31,7 @@ button.go{background:var(--hot);color:#fff;font-size:19px;padding:12px 32px}
 .opts button{background:#fff;text-align:left;min-height:62px}
 .opts .yes{background:var(--ok);color:#fff}.opts .no{background:var(--hot);color:#fff}
 .opts button:disabled{cursor:default}
-#why{min-height:88px;margin-top:14px}
+#why{min-height:88px;margin-top:14px}#next{scroll-margin-bottom:20px}
 li{padding:8px 0;border-top:2px solid #3a142033}ol{padding-left:24px}
 small{font-size:14px}
 @media(max-width:560px){.team{grid-template-columns:repeat(2,minmax(0,1fr))}.opts{grid-template-columns:1fr}.vs svg{width:50px;height:50px}.num{font-size:26px}}
@@ -40,6 +41,7 @@ input{font:inherit;color:inherit;min-height:48px;border:3px solid var(--ink);bor
 .rank{display:grid;grid-template-columns:5em minmax(0,1fr) auto;gap:8px 12px;align-items:center;margin:10px 0 18px}
 .rank div{height:22px;border:3px solid var(--ink);border-radius:9px;background:var(--pale);overflow:hidden}.rank i{display:block;height:100%;background:var(--hot)}
 h3{margin:24px 0 4px;font-size:19px}#room{font-size:clamp(56px,16vw,88px);letter-spacing:.08em}#say{font-weight:700;min-height:1.5em}
+@media(max-width:560px) and (max-height:620px){#play{padding-top:10px}.bar{margin:8px 0}#play .card{padding:12px}#play .vs svg{width:38px;height:38px}.opts{margin-top:10px;gap:7px}.opts button{min-height:48px;padding:7px 14px}}
 </style></head><body>
 <section id="home">
 <svg class="sky" viewBox="0 0 900 330" preserveAspectRatio="xMidYMax slice" role="img" aria-label="夏日黃昏的屋頂，一杯冰紅茶坐在太陽前">
@@ -116,7 +118,7 @@ const pick=k=>{if(S.done||S.v!=='play')return;cancelAnimationFrame(raf);S.done=t
 const reveal=()=>{for(const b of $('opts').children){b.disabled=true;if(+b.dataset.k===1)b.className='yes';else if(+b.dataset.k===S.k)b.className='no'}
  const w=$('why'),h=document.createElement('b');h.textContent=(S.k===1?`答對，+${S.got} 分。`:S.k?'答錯了。':'時間到！')+(S.pg?`對手 +${S.pg} 分。`:'對手沒答對。');
  const p=document.createElement('p');p.textContent=Q[S.qs[S.n]][5];w.replaceChildren(h,p);
- $('next').textContent=S.n<4?'下一題':'看結果';$('next').hidden=false;$('next').focus({preventScroll:true})};
+ $('next').textContent=S.n<4?'下一題':'看結果';$('next').hidden=false;$('next').focus({preventScroll:true});$('next').scrollIntoView({block:'nearest'})};
 const next=()=>{clearTimeout(S.auto);if(++S.n<5)return ask();const r=Math.sign(S.me-S.pc);
  r>0?(rec.w++,rec.s++):r<0?(rec.l++,rec.s=0):(rec.d++,rec.s=0);rec.b=Math.max(rec.b,S.me);
  try{localStorage.setItem('stinkduel',JSON.stringify(rec))}catch{}
