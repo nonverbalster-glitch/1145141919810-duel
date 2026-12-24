@@ -80,7 +80,7 @@ const $=i=>document.getElementById(i),hot=window.claude?.hot;
 let rec={w:0,l:0,d:0,s:0,b:0};try{rec={...rec,...JSON.parse(localStorage.getItem('stinkduel'))}}catch{}
 let S={v:'home',team:0,lv:1},raf=0;
 const sh=a=>{a=[...a];for(let i=a.length;i-->1;){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const show=v=>{S.v=v;for(const x of['home','wait','play','end'])$(x).hidden=x!==v;scrollTo(0,0)};
+const show=v=>{const stay=v==='home'&&!$('home').hidden;S.v=v;for(const x of['home','wait','play','end'])$(x).hidden=x!==v;if(!stay)scrollTo(0,0)};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
 let nick='';try{nick=localStorage.getItem('stinkname')||''}catch{}
 const tag=1000+Math.random()*9000|0,myName=()=>(nick.trim()||`${T[S.team][0]} #${tag}`).slice(0,12);
@@ -161,8 +161,8 @@ const end=()=>{show('end');vs('vs2');const r=Math.sign(S.me-S.pc),c=S.log.filter
  $('again').textContent=S.net&&S.net!=='random'?'回首頁':'再來一場';
  $('msg').textContent=S.net&&S.cut?S.cut:`${r>0?'你贏了':r<0?'你輸了':'平手'}，答對 ${c} 題。稱號：${['清新路人','誤入現場','略有臭味','資深觀眾','語錄通','惡臭本臭'][c]}。${rec.s>1?`連勝 ${rec.s} 場！`:''}`;
  $('log').innerHTML=S.log.map(([i,o])=>`<li><b>${o?'答對':'答錯'}</b>　${Q[i][0]}<br>正解：${Q[i][1]}</li>`).join('');$('copy').textContent='複製戰績'};
-$('teams').onclick=e=>{const b=e.target.closest('button');if(b){S.team=+b.dataset.i;home()}};
-$('lv').onclick=e=>{const b=e.target.closest('button');if(b){S.lv=+b.dataset.i;home()}};
+$('teams').onclick=e=>{const b=e.target.closest('button');if(b){S.team=+b.dataset.i;home();$('teams').children[S.team].focus({preventScroll:true})}};
+$('lv').onclick=e=>{const b=e.target.closest('button');if(b){S.lv=+b.dataset.i;home();$('lv').children[S.lv].focus({preventScroll:true})}};
 $('opts').onclick=e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.k)};
 $('start').onclick=$('pc').onclick=()=>{if(S.v==='wait')quit();start()};$('next').onclick=next;$('back').onclick=()=>{S.net=null;home();rank()};
 $('again').onclick=()=>S.net==='random'?online('random'):S.net?$('back').onclick():start();
