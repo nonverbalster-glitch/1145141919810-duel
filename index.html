@@ -7,7 +7,7 @@
 <meta property="og:image" content="https://nonverbalster-glitch.github.io/1145141919810-duel/cover.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="夕陽屋頂上微笑的冰紅茶，標題為惡臭對決">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="繁體中文的淫夢語錄迷因問答小遊戲。題庫 200 題。玩家選一個派系，跟電腦對手搶答五題，答得越快分數越高，最後一題雙倍。畫面是夏日黃昏的屋頂，有冰紅茶、拉麵、太陽與空手道帶角色。類型：問答對戰、trivia、quiz。">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Sans+TC:wght@400;700;900&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:light;--ink:#3a1420;--sun:#ff8a3c;--hot:#d92b4b;--pale:#fff3dc;--ok:#0b7a75}
 *{box-sizing:border-box;min-width:0}
@@ -84,7 +84,7 @@ const T=[["冰紅茶派",`<path d="M62 26l9-18h12" fill="none" stroke="#d92b4b" 
 const pic=i=>`<svg viewBox="0 0 102 100" aria-hidden="true"><g ${F}>${T[i][1]}${face}</g></svg>`;
 const L=[["剛入坑",.45,6.5],["老觀眾",.68,4.5],["語錄大師",.88,2.8]],LIM=12;
 const $=i=>document.getElementById(i),hot=window.claude?.hot;
-let rec={w:0,l:0,d:0,s:0,b:0};try{rec={...rec,...JSON.parse(localStorage.getItem('stinkduel'))}}catch{}
+let rec={w:0,l:0,d:0,s:0,b:0};try{rec={...rec,...JSON.parse(localStorage.getItem('stinkduel'))}}catch{}for(const k in rec)rec[k]=Number(rec[k])||0;
 let S={v:'home',team:0,lv:1},raf=0;
 const sh=a=>{a=[...a];for(let i=a.length;i-->1;){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const show=v=>{const stay=v==='home'&&!$('home').hidden;S.v=v;for(const x of['home','wait','play','end'])$(x).hidden=x!==v;if(!stay)scrollTo(0,0)};
@@ -98,7 +98,7 @@ const home=()=>{show('home');$('name').placeholder=myName();
  $('lv').innerHTML=L.map((t,i)=>`<button data-i="${i}" aria-pressed="${i===S.lv}">${t[0]}</button>`).join('');
  $('rec').textContent=rec.w+rec.l+rec.d?`戰績：${rec.w} 勝 ${rec.l} 敗 ${rec.d} 平，目前連勝 ${rec.s}，最高 ${rec.b} 分`:'還沒有戰績，先打一場吧。'};
 const vs=id=>$(id).innerHTML=`<div>${pic(S.team)}<span>你<br><span class="num">${S.me}</span></span></div><b class="num">VS</b><div>${pic(S.foe)}<span>${S.net?esc(S.foeName):'電腦・'+T[S.foe][0]}<br><span class="num">${S.pc}</span></span></div>`;
-const choose=lv=>{let seen=[];try{seen=JSON.parse(localStorage.getItem('stinkseen'))||[]}catch{}
+const choose=lv=>{let seen=[];try{seen=JSON.parse(localStorage.getItem('stinkseen'))}catch{}if(!Array.isArray(seen))seen=[];
  // 依難度挑題：3 題迷因或數字，2 題其他分類；沒看過的優先，看過的從最久以前的開始
  const core=['迷因','數字諧音','數字計算'],ok=[[1,2],[1,2,3],[2,3]][lv];
  const from=(want,n)=>sh(BANK.map((_,i)=>i).filter(i=>ok.includes(BANK[i][1])&&core.includes(BANK[i][0])===want)).sort((a,b)=>seen.indexOf(a)-seen.indexOf(b)).slice(0,n);
@@ -124,7 +124,7 @@ const reveal=()=>{for(const b of $('opts').children){b.disabled=true;if(+b.datas
  const w=$('why'),h=document.createElement('b');h.textContent=(S.k===1?`答對，+${S.got} 分。`:S.k?'答錯了。':'時間到！')+(S.pg?`對手 +${S.pg} 分。`:'對手沒答對。');
  const p=document.createElement('p');p.textContent=Q[S.qs[S.n]][5];w.replaceChildren(h,p);
  $('next').textContent=S.n<4?'下一題':'看結果';$('next').hidden=false;$('next').focus({preventScroll:true});$('next').scrollIntoView({block:'nearest'})};
-const next=()=>{clearTimeout(S.auto);if(++S.n<5)return ask();const r=Math.sign(S.me-S.pc);
+const next=()=>{if(S.v!=='play'||!S.done||S.net&&!S.shown)return;clearTimeout(S.auto);if(++S.n<5)return ask();const r=Math.sign(S.me-S.pc);
  r>0?(rec.w++,rec.s++):r<0?(rec.l++,rec.s=0):(rec.d++,rec.s=0);rec.b=Math.max(rec.b,S.me);
  try{localStorage.setItem('stinkduel',JSON.stringify(rec))}catch{}
  if(S.net){S.over=true;S.gain=r>0?3:r<0?0:1;if(S.gain)award();else NET.stop()}end()};
@@ -169,7 +169,7 @@ const end=()=>{show('end');vs('vs2');const r=Math.sign(S.me-S.pc),c=S.log.filter
  $('log').innerHTML=S.log.map(([i,o])=>`<li><b>${o?'答對':'答錯'}</b>　${Q[i][0]}<br>正解：${Q[i][1]}</li>`).join('');$('copy').textContent='複製戰績'};
 $('teams').onclick=e=>{const b=e.target.closest('button');if(b){S.team=+b.dataset.i;home();$('teams').children[S.team].focus({preventScroll:true})}};
 $('lv').onclick=e=>{const b=e.target.closest('button');if(b){S.lv=+b.dataset.i;home();$('lv').children[S.lv].focus({preventScroll:true})}};
-$('opts').onclick=e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.k)};
+$('opts').onclick=e=>{const b=e.target.closest('button');if(b&&Date.now()-S.t0>250)pick(+b.dataset.k)};
 $('start').onclick=$('pc').onclick=()=>{if(S.v==='wait')quit();start()};$('next').onclick=next;$('back').onclick=()=>{S.net=null;home();rank()};
 $('again').onclick=()=>S.net==='random'?online('random'):S.net?$('back').onclick():start();
 $('rnd').onclick=$('more').onclick=()=>{if(S.v==='wait')quit();online('random')};$('make').onclick=()=>online('make');$('stop').onclick=()=>quit();
