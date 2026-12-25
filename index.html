@@ -57,7 +57,7 @@ h3{margin:24px 0 4px;font-size:19px}#room{font-size:clamp(56px,16vw,88px);letter
 <path fill="#3a1420" d="M0 292h900v38H0z"/>
 <g stroke="#3a1420" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><path d="M500 100l34-66h32" fill="none" stroke="#d92b4b" stroke-width="11"/><path d="M365 92h170l-20 200H385z" fill="#fff"/><path d="M372 122h156l-17 164H389z" fill="url(#t)" stroke="none"/><path d="M392 128l42-10 10 40-42 10zM460 134l40 8-8 40-40-8z" fill="#ffd9a0" stroke-width="4"/><path d="M412 212q10-13 20 0M468 212q10-13 20 0M430 236q20 24 40 0" fill="none"/><path d="M376 200q-50 0-56 44M524 200q50-10 60-56" fill="none"/></g>
 <g stroke="#3a1420" stroke-width="5"><path d="M640 292h150M660 292l70-46h70" fill="none" stroke-width="8"/><path d="M660 284l66-44h70" stroke="#fff3dc" stroke-width="8" fill="none"/></g></svg>
-<main><h1>惡臭對決</h1><p>200 題題庫，每場五題定勝負，答越快分越高，最後一題雙倍。先選你的派系：</p>
+<main><h1>惡臭對決</h1><p>200 題題庫，每場五題定勝負，答越快分越高，最後一題雙倍。先選你的派系：</p><p><b id="plays"></b></p>
 <div class="team" id="teams"></div>
 <h3>真人對戰</h3><label class="name" for="name">暱稱 <input id="name" maxlength="12" autocomplete="off"></label>
 <small>對手會看到暱稱，請不要用真名。</small>
@@ -91,8 +91,8 @@ const show=v=>{const stay=v==='home'&&!$('home').hidden;S.v=v;for(const x of['ho
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
 let nick='';try{nick=localStorage.getItem('stinkname')||''}catch{}
 const tag=1000+Math.random()*9000|0,myName=()=>(nick.trim()||`${T[S.team][0]} #${tag}`).slice(0,12);
-const rank=()=>NET.teams().then(a=>{const m=Math.max(1,...a);
- $('rank').innerHTML=[0,1,2,3].sort((x,y)=>a[y]-a[x]).map(i=>`<b>${T[i][0]}</b><div><i style="width:${a[i]/m*100}%"></i></div><b>${a[i]} 分</b>`).join('')}).catch(()=>{$('rank').textContent='暫時連不上排行。'});
+const rank=()=>{NET.plays().then(n=>{$('plays').textContent=n?`大家已經開打 ${n.toLocaleString()} 場`:''}).catch(()=>{});NET.teams().then(a=>{const m=Math.max(1,...a);
+ $('rank').innerHTML=[0,1,2,3].sort((x,y)=>a[y]-a[x]).map(i=>`<b>${T[i][0]}</b><div><i style="width:${a[i]/m*100}%"></i></div><b>${a[i]} 分</b>`).join('')}).catch(()=>{$('rank').textContent='暫時連不上排行。'})};
 const home=()=>{show('home');$('name').placeholder=myName();
  $('teams').innerHTML=T.map((t,i)=>`<button data-i="${i}" aria-pressed="${i===S.team}">${pic(i)}${t[0]}</button>`).join('');
  $('lv').innerHTML=L.map((t,i)=>`<button data-i="${i}" aria-pressed="${i===S.lv}">${t[0]}</button>`).join('');
@@ -105,7 +105,7 @@ const choose=lv=>{let seen=[];try{seen=JSON.parse(localStorage.getItem('stinksee
  const qs=sh([...from(true,3),...from(false,2)]);
  try{localStorage.setItem('stinkseen',JSON.stringify([...seen.filter(i=>!qs.includes(i)),...qs]))}catch{}
  return qs};
-const start=()=>{const qs=choose(S.lv);Object.assign(S,{net:null,foe:sh([0,1,2,3].filter(i=>i!==S.team))[0],me:0,pc:0,n:0,log:[],qs});ask()};
+const start=()=>{NET.count('solo');const qs=choose(S.lv);Object.assign(S,{net:null,foe:sh([0,1,2,3].filter(i=>i!==S.team))[0],me:0,pc:0,n:0,log:[],qs});ask()};
 const ask=()=>{S.ord=sh([1,2,3,4]);S.left=LIM;S.t0=Date.now();S.done=S.shown=false;draw()};
 const draw=()=>{show('play');vs('vs');const q=Q[S.qs[S.n]];
  $('no').textContent=`${BANK[S.qs[S.n]][0]}｜第 ${S.n+1} 題，共 5 題${S.n===4?'・雙倍分數！':''}`;$('q').textContent=q[0];
@@ -138,7 +138,7 @@ const other=()=>room.p1.uid===me?room.p2:room.p1;
 const onRoom=(r,uid)=>{me=uid;
  if(!r){if(S.v==='wait')quit('房間已經關閉。');return}
  room=r;if(!r.p2||S.over)return;
- if(S.v==='wait'){clearTimeout(S.wt);const o=other();clearInterval(timer);timer=setInterval(sync,1000);goneAt=0;
+ if(S.v==='wait'){clearTimeout(S.wt);const o=other();clearInterval(timer);timer=setInterval(sync,1000);goneAt=0;if(r.p1.uid===me)NET.count('duel');
   Object.assign(S,{foe:o.team,foeName:o.name,me:0,pc:0,n:0,log:[],qs:Object.values(r.qs)});return ask()}
  sync()};
 // 兩邊都答完才公布；對手離線超過 10 秒就結束

@@ -109,6 +109,15 @@ return {
   },
   leave() { if (!ref) return; ref.child('left/' + uid).set(true).catch(() => {}); stop(); },
   stop,
+  // 匿名場次：只把數字加一，不登入、不記錄是誰
+  count(kind) {
+    if (!location.hostname.endsWith('.github.io')) return;
+    fetch(`${CFG.databaseURL}/plays/${kind}.json`, { method: 'PUT', body: '{".sv":{"increment":1}}', keepalive: true }).catch(() => {});
+  },
+  async plays() {
+    const r = await fetch(CFG.databaseURL + '/plays.json'); if (!r.ok) throw Error(r.status);
+    const d = await r.json() || {}; return (Number(d.solo) || 0) + (Number(d.duel) || 0);
+  },
   async teams() {
     const r = await fetch(CFG.databaseURL + '/teams.json'); if (!r.ok) throw Error(r.status);
     const d = await r.json() || {}; return [0, 1, 2, 3].map(i => Number(d[i]?.n) || 0);

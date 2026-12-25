@@ -19,6 +19,13 @@
         }
       }
     },
+    "plays": {
+      ".read": true,
+      "$k": {
+        ".write": "newData.exists()",
+        ".validate": "($k==='solo' || $k==='duel') && newData.isNumber() && newData.val()===(data.exists()?data.val():0)+1"
+      }
+    },
     "lobby": {
       ".read": "auth!=null",
       ".write": "auth!=null && (newData.exists() ? (!data.exists() || data.child('t').val()<now-12000 || data.child('uid').val()===auth.uid) : true)",
